@@ -1,8 +1,8 @@
-import { GoogleGenAI } from "@google/genai";
+import Anthropic from "@anthropic-ai/sdk";
 
-const ai = new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY, apiVersion: "v1beta" });
+const client = new Anthropic({ timeout: 30000, maxRetries: 2 });
 
-const MODEL = "gemini-3.8-flash"; // エラーが出たらAI Studioに表示されている無料のモデル名に変更
+const MODEL = "claude-haiku-5-5"; // 精度を上げたい場合は "claude-sonnet-5-5"
 
 const SYSTEM = `あなたは利用規約を読む注意喚起アシスタントです。
 <terms>内の規約から、ユーザーに不利・要注意な条項を見つけてください。
@@ -17,13 +17,23 @@ export async function POST(req: Request) {
     if (typeof text !== "string" || !text.trim() || text.length > 100000) {
       return Response.json({ error: "規約本文を入力してください(10万文字まで)" }, { status: 400 });
     }
-    const res = await ai.models.generateContent({
+    const msg = await client.messages.create({
       model: MODEL,
-      contents: `<terms>\n${text}\n</terms>`,
-      config: { systemInstruction: SYSTEM, responseMimeType: "application/json" },
+      max_tokens: 8192,
+      system: SYSTEM,
+      messages: [{ role: "user", content: `<terms>\n${text}\n</terms>` }],
     });
-    const raw = res.text ?? "";
-    const json = JSON.parse(raw.slice(raw.indexOf("{"), raw.lastIndexOf("}") + 1));
+    const raw = msg.content
+    .filter((b) => b.type === "text")
+    .map((b) => (b as { text: string }).text)
+    .join("");
+    const start = raw.indexOf("{");
+    const end = raw.lastIndexOf("}");
+    if (start < 0 || end < start) {
+      console.error("JSONが見つかりません:", raw);
+      return Response.json({ error: "AIの返答を読み取れませんでした。もう一度お試しください" }, { status: 500 });
+    }
+    const json = JSON.parse(raw.slice(start, end + 1));
     // 原文に存在しない引用(AIの作り話)は捨てる
     json.findings = (json.findings ?? []).filter((f: { quote: string }) => text.includes(f.quote));
     return Response.json(json);
