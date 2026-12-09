@@ -35,6 +35,31 @@ function buildParts(text: string, findings: Finding[]) {
   return parts;
 }
 
+const SAMPLE_TEXT = `第1条（適用）
+本規約は、利用者と当社との間の本サービスの利用に関する一切の関係に適用されます。
+
+第2条（料金と自動更新）
+1. 有料プランの利用期間は1か月とし、利用者が期間満了の24時間前までに解約手続きを行わない限り、同一条件で自動的に更新されます。
+2. 支払済みの利用料金は、理由の如何を問わず返金しません。
+
+第3条（投稿コンテンツ）
+利用者が本サービスに投稿したコンテンツの著作権その他一切の権利は、投稿と同時に当社に無償で譲渡されるものとし、利用者は著作者人格権を行使しません。
+
+第4条（コンテンツの利用）
+当社は、利用者の投稿内容を、サービスの改善および機械学習・AIモデルの学習のために、利用者への通知なく利用できるものとします。
+
+第5条（アカウントの停止）
+当社は、利用者が本規約に違反したと当社が判断した場合、事前の通知および理由の開示なく、アカウントを停止または削除できるものとします。
+
+第6条（免責）
+当社は、本サービスの利用により利用者に生じたいかなる損害についても、一切の責任を負いません。
+
+第7条（規約の変更）
+当社は、いつでも本規約を変更できるものとし、変更後に利用者が本サービスを利用した場合、変更後の規約に同意したものとみなします。
+
+第8条（準拠法・管轄）
+本規約は日本法に準拠し、本サービスに関する一切の紛争については、当社の本店所在地を管轄する裁判所を専属的合意管轄とします。`;
+
 export default function Home() {
   const [text, setText] = useState("");
   const [analyzed, setAnalyzed] = useState("");
@@ -81,13 +106,23 @@ export default function Home() {
         value={text}
         onChange={(e) => setText(e.target.value)}
       />
-      <button
-        onClick={run}
-        disabled={loading || !text.trim()}
-        className="px-4 py-2 rounded bg-black text-white disabled:opacity-40"
-      >
-        {loading ? "解析中..." : "チェックする"}
-      </button>
+      <div className="flex gap-2">
+  <button
+    onClick={run}
+    disabled={loading || !text.trim()}
+    className="px-4 py-2 rounded bg-black text-white disabled:opacity-40"
+  >
+    {loading ? "解析中..." : "チェックする"}
+  </button>
+  <button
+    type="button"
+    onClick={() => setText(SAMPLE_TEXT)}
+    disabled={loading}
+    className="px-4 py-2 rounded border disabled:opacity-40"
+  >
+    例を入れる
+  </button>
+</div>
       {error && <p className="text-red-600">{error}</p>}
 
       {findings && (
