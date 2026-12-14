@@ -76,6 +76,7 @@ export default function Home() {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
   const [show, setShow] = useState<Record<number, boolean>>({ 3: true, 2: true, 1: true });
+  const [perspective, setPerspective] = useState("individual");
 
   async function run() {
     setLoading(true);
@@ -84,7 +85,7 @@ export default function Home() {
       const res = await fetch("/api/analyze", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ text }),
+        body: JSON.stringify({ text, perspective }),
       });
       const data = await res.json();
       if (!res.ok) throw new Error(data.error ?? "失敗しました");
@@ -114,6 +115,18 @@ export default function Home() {
         value={text}
         onChange={(e) => setText(e.target.value)}
       />
+      <label className="flex items-center gap-2 text-sm">
+  あなたの立場:
+  <select
+    value={perspective}
+    onChange={(e) => setPerspective(e.target.value)}
+    className="border rounded px-2 py-1"
+  >
+    <option value="individual">一般の利用者</option>
+    <option value="creator">クリエイター(投稿・制作する人)</option>
+    <option value="business">事業者(サービスを導入する人)</option>
+  </select>
+</label>
       <div className="flex gap-2">
   <button
     onClick={run}
