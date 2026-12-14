@@ -1,7 +1,7 @@
 "use client";
 import { useState } from "react";
 
-type Finding = { category: string; severity: 1 | 2 | 3; quote: string; why: string; example: string; check: string };
+type Finding = { id: number; category: string; severity: 1 | 2 | 3; quote: string; why: string; example: string; check: string };
 const COLOR = { 3: "bg-red-300", 2: "bg-orange-300", 1: "bg-yellow-200" } as const;
 const LABEL = { 3: "▲ 危険", 2: "● 要注意", 1: "■ 参考" } as const;
 
@@ -33,6 +33,14 @@ function buildParts(text: string, findings: Finding[]) {
   }
   if (pos < text.length) parts.push({ text: text.slice(pos) });
   return parts;
+}
+
+function scrollToId(id: string) {
+  const el = document.getElementById(id);
+  if (!el) return;
+  el.scrollIntoView({ behavior: "smooth", block: "center" });
+  el.classList.add("ring-4", "ring-blue-500");
+  setTimeout(() => el.classList.remove("ring-4", "ring-blue-500"), 1500);
 }
 
 const SAMPLE_TEXT = `第1条（適用）
@@ -81,7 +89,7 @@ export default function Home() {
       const data = await res.json();
       if (!res.ok) throw new Error(data.error ?? "失敗しました");
       setAnalyzed(text);
-      setFindings(data.findings);
+      setFindings(data.findings.map((f: Omit<Finding, "id">, i: number) => ({ ...f, id: i })));
       setSummary(data.summary);
     } catch (e) {
       setError(e instanceof Error ? e.message : "失敗しました");
@@ -164,7 +172,13 @@ export default function Home() {
           <section className="border rounded p-4 whitespace-pre-wrap leading-7">
             {buildParts(analyzed, shown).map((p, i) =>
               p.f ? (
-                <mark key={i} className={`${COLOR[p.f.severity]} rounded px-0.5`} title={p.f.why}>
+                <mark
+                  key={i}
+                  id={`mark-${p.f.id}`}
+                  onClick={() => scrollToId(`card-${p.f!.id}`)}
+                  className={`${COLOR[p.f.severity]} rounded px-0.5 cursor-pointer`}
+                  title={p.f.why}
+                >
                   {p.text}
                 </mark>
               ) : (
@@ -175,7 +189,12 @@ export default function Home() {
 
           <section className="space-y-3">
             {[...shown].sort((a, b) => b.severity - a.severity).map((f, i) => (
-              <div key={i} className="border rounded p-3">
+              <div
+                key={i}
+                id={`card-${f.id}`}
+                onClick={() => scrollToId(`mark-${f.id}`)}
+                className="border rounded p-3 cursor-pointer"
+              >
                 <p className="font-bold">
                   {LABEL[f.severity]} <span className="text-sm font-normal">({f.category})</span>
                 </p>
