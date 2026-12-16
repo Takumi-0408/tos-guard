@@ -1,5 +1,5 @@
 "use client";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 
 type Finding = { id: number; category: string; severity: 1 | 2 | 3; quote: string; why: string; example: string; check: string };
 const COLOR = { 3: "bg-red-300", 2: "bg-orange-300", 1: "bg-yellow-200" } as const;
@@ -43,6 +43,40 @@ function scrollToId(id: string) {
   setTimeout(() => el.classList.remove("ring-4", "ring-blue-500"), 1500);
 }
 
+type HistoryItem = {
+  id: string;
+  savedAt: string;
+  title: string;
+  text: string;
+  perspective: string;
+  findings: Finding[];
+  summary: string;
+};
+
+const HISTORY_KEY = "tos-guard-history";
+const PERSPECTIVE_LABEL: Record<string, string> = {
+  individual: "一般の利用者",
+  creator: "クリエイター",
+  business: "事業者",
+};
+
+function loadHistory(): HistoryItem[] {
+  try {
+    const raw = localStorage.getItem(HISTORY_KEY);
+    return raw ? JSON.parse(raw) : [];
+  } catch {
+    return [];
+  }
+}
+
+function saveHistory(items: HistoryItem[]) {
+  try {
+    localStorage.setItem(HISTORY_KEY, JSON.stringify(items));
+  } catch {
+    // 保存できなくても、アプリは動き続ける
+  }
+}
+
 const SAMPLE_TEXT = `第1条（適用）
 本規約は、利用者と当社との間の本サービスの利用に関する一切の関係に適用されます。
 
@@ -77,6 +111,10 @@ export default function Home() {
   const [error, setError] = useState("");
   const [show, setShow] = useState<Record<number, boolean>>({ 3: true, 2: true, 1: true });
   const [perspective, setPerspective] = useState("individual");
+  const [history, setHistory] = useState<HistoryItem[]>([]);
+useEffect(() => {
+  setHistory(loadHistory());
+}, []);
 
   async function run() {
     setLoading(true);
@@ -89,15 +127,50 @@ export default function Home() {
       });
       const data = await res.json();
       if (!res.ok) throw new Error(data.error ?? "失敗しました");
-      setAnalyzed(text);
-      setFindings(data.findings.map((f: Omit<Finding, "id">, i: number) => ({ ...f, id: i })));
-      setSummary(data.summary);
+      const newFindings: Finding[] = data.findings.map((f: Omit<Finding, "id">, i: number) => ({ ...f, id: i }));
+setAnalyzed(text);
+setFindings(newFindings);
+setSummary(data.summary);
+
+const item: HistoryItem = {
+  id: String(Date.now()),
+  savedAt: new Date().toLocaleString("ja-JP"),
+  title: text.replace(/\s+/g, " ").slice(0, 24),
+  text,
+  perspective,
+  findings: newFindings,
+  summary: data.summary,
+};
+const next = [item, ...history].slice(0, 20); // 新しい順に、最大20件
+setHistory(next);
+saveHistory(next);
     } catch (e) {
       setError(e instanceof Error ? e.message : "失敗しました");
     } finally {
       setLoading(false);
     }
   }
+
+  function openHistory(item: HistoryItem) {
+  setText(item.text);
+  setAnalyzed(item.text);
+  setFindings(item.findings);
+  setSummary(item.summary);
+  setPerspective(item.perspective);
+  setError("");
+  window.scrollTo({ top: 0, behavior: "smooth" });
+}
+
+function deleteHistory(id: string) {
+  const next = history.filter((h) => h.id !== id);
+  setHistory(next);
+  saveHistory(next);
+}
+
+function clearHistory() {
+  setHistory([]);
+  saveHistory([]);
+}
 
   const shown = findings ? findings.filter((f) => show[f.severity]) : [];
   const score = findings ? calcScore(findings) : 0;
@@ -220,6 +293,36 @@ export default function Home() {
           </section>
         </>
       )}
+
+      {history.length > 0 && (
+  <section className="border rounded p-4 space-y-2">
+    <div className="flex items-center justify-between">
+      <h2 className="font-bold">履歴(このブラウザに保存)</h2>
+      <button onClick={clearHistory} className="text-sm text-red-600 underline">
+        すべて削除
+      </button>
+    </div>
+    {history.map((h) => (
+      <div key={h.id} className="flex items-center justify-between gap-2 border rounded p-2 text-sm">
+        <div>
+          <p className="font-bold">{h.title}…</p>
+          <p className="text-gray-500">
+            {h.savedAt}・{PERSPECTIVE_LABEL[h.perspective] ?? ""}・危険{" "}
+            {h.findings.filter((f) => f.severity === 3).length}件
+          </p>
+        </div>
+        <div className="flex gap-2 shrink-0">
+          <button onClick={() => openHistory(h)} className="px-2 py-1 border rounded">
+            開く
+          </button>
+          <button onClick={() => deleteHistory(h.id)} className="px-2 py-1 border rounded text-red-600">
+            削除
+          </button>
+        </div>
+      </div>
+    ))}
+  </section>
+)}
     </main>
   );
 }
